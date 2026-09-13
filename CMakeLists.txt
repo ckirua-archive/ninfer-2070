@@ -69,6 +69,15 @@ if(NINFER_HAVE_CUDA)
   target_compile_options(ninfer_bench PRIVATE
     $<$<COMPILE_LANGUAGE:CUDA>:-O3 --use_fast_math>
   )
+
+  # A4: KV-pager microbench (hot VRAM + warm pinned RAM). Not a full runtime.
+  add_executable(ninfer_kv_pager_bench src/kv_pager_bench.cu)
+  target_include_directories(ninfer_kv_pager_bench PRIVATE include)
+  target_link_libraries(ninfer_kv_pager_bench PRIVATE CUDA::cudart)
+  set_target_properties(ninfer_kv_pager_bench PROPERTIES CUDA_SEPARABLE_COMPILATION ON)
+  target_compile_options(ninfer_kv_pager_bench PRIVATE
+    $<$<COMPILE_LANGUAGE:CUDA>:-O3 --use_fast_math>
+  )
 endif()
 
 if(NINFER_WITH_LLAMA_ADAPTER AND NINFER_HAVE_CUDA)

@@ -2,6 +2,8 @@
 
 **Decision: NO-GO**
 
+> **Archive status:** tree is **PARKED** — see [`PARKED.md`](./PARKED.md). No new GEMM work; active path is llama.cpp speculative decode inside `infer-server`.
+
 Date: 2026-09-13 (post–power-outage re-verification)  
 Hardware: NVIDIA GeForce RTX 2070 (`sm_75`)  
 Artifact: `/home/kirua/app/models/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf`  
@@ -78,10 +80,14 @@ Candidates remain substantially slower than llama.cpp MMVQ/MMQ (especially promp
 
 ## Open follow-ups
 
-- Close the gap to llama.cpp MMQ tile loaders / vecdot scheduling on sm_75.
-- Install/enable Compute Sanitizer for memcheck before any future GO attempt.
-- Re-run full shapes only after adapter-competitive quick tiles.
-- Keep CUDA graphs / KV / tokenizer / runtime / speculative decoding out of scope until a real GO.
+**Closed for this tree.** Do not reopen MMVQ/MMQ races, warp MMA, or a greenfield runtime without a new algorithm or ISA.
+
+Follow-ups that still pay rent live in **`infer-server`** (specialize around llama.cpp):
+
+- P0 `ngram-simple` speculative decode on `daily`
+- P1 Qwen2.5-Coder-0.5B draft beside live Q5 (VRAM fit gate)
+- Optional CUDA graphs only if speculation underdelivers
+- Context ladder ops (`daily` / `long-gpu` / `long-ram`) — no PCIe KV-pager revival
 
 ## Services
 
