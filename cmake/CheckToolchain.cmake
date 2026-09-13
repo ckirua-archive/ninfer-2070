@@ -78,8 +78,10 @@ function(ninfer_check_toolchain)
     message(WARNING
       "NInfer-2070 toolchain preflight FAILED:\n${NINFER_TOOLCHAIN_ISSUES}"
       "CUDA sources will be skipped unless NINFER_FORCE_CUDA=ON.")
+    set(NINFER_CUDA_AVAILABLE FALSE CACHE INTERNAL "CUDA preflight ok" FORCE)
     set(NINFER_CUDA_AVAILABLE FALSE PARENT_SCOPE)
   else()
+    set(NINFER_CUDA_AVAILABLE TRUE CACHE INTERNAL "CUDA preflight ok" FORCE)
     set(NINFER_CUDA_AVAILABLE TRUE PARENT_SCOPE)
   endif()
 

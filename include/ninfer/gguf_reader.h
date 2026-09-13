@@ -53,6 +53,9 @@ std::vector<std::uint8_t> read_tensor_bytes(const std::string& path,
 
 const TensorInfo* find_tensor(const GgufMeta& meta, const std::string& name);
 
+// Bounds/alignment/non-overlap checks for tensor payloads (no SHA).
+void validate_tensor_layout(const GgufMeta& meta, std::uint64_t file_size);
+
 // Validate against frozen contract; throws std::runtime_error on drift.
 void validate_contract(const GgufMeta& meta, const std::string& path);
 

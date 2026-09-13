@@ -111,10 +111,6 @@ std::uint64_t nbytes_for_tensor(QuantType type, const std::vector<std::int64_t>&
   return static_cast<std::uint64_t>(nelements / blck) * bsz;
 }
 
-std::uint64_t align_up(std::uint64_t x, std::uint64_t a) {
-  return (x + a - 1) / a * a;
-}
-
 std::string file_sha256(const std::string& path) {
   // Prefer openssl/sha256sum for large files without pulling a crypto dep.
   std::string cmd = "sha256sum -- \"" + path + "\" 2>/dev/null | awk '{print $1}'";
@@ -131,6 +127,12 @@ std::string file_sha256(const std::string& path) {
   return hex;
 }
 
+}  // namespace
+
+namespace {
+std::uint64_t align_up(std::uint64_t x, std::uint64_t a) {
+  return (x + a - 1) / a * a;
+}
 }  // namespace
 
 int GgufMeta::count_type(QuantType t) const {
@@ -254,6 +256,31 @@ std::vector<std::uint8_t> read_tensor_bytes(const std::string& path,
   return buf;
 }
 
+void validate_tensor_layout(const GgufMeta& meta, std::uint64_t file_size) {
+  if (meta.data_offset == 0 || meta.data_offset % meta.alignment != 0) {
+    fail("Invalid GGUF data_offset / alignment");
+  }
+  if (meta.data_offset > file_size) {
+    fail("data_offset past end of file");
+  }
+  std::uint64_t prev_end = 0;
+  for (const auto& t : meta.tensors) {
+    if (t.offset % meta.alignment != 0) {
+      fail("Tensor offset not aligned: " + t.name);
+    }
+    if (t.offset < prev_end) {
+      fail("Tensor offsets overlap or unsorted: " + t.name);
+    }
+    const std::uint64_t end = t.offset + t.nbytes;
+    if (end < t.offset) fail("Tensor nbytes overflow: " + t.name);
+    if (meta.data_offset + end > file_size) {
+      fail("Tensor payload exceeds file: " + t.name);
+    }
+    // GGUF pads each tensor payload to alignment before the next.
+    prev_end = align_up(end, meta.alignment);
+  }
+}
+
 void validate_contract(const GgufMeta& meta, const std::string& path) {
   struct stat st {};
   if (stat(path.c_str(), &st) != 0) fail("stat failed for artifact");
@@ -277,6 +304,7 @@ void validate_contract(const GgufMeta& meta, const std::string& path) {
   if (meta.count_type(QuantType::F32) != kExpectedF32) {
     fail("F32 count drift: " + std::to_string(meta.count_type(QuantType::F32)));
   }
+  validate_tensor_layout(meta, static_cast<std::uint64_t>(st.st_size));
   auto check = [](const char* name, std::int64_t got, std::int64_t want) {
     if (got < 0) {
       fail(std::string(name) + " missing from GGUF metadata (expected " +

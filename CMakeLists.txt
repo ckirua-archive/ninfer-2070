@@ -77,11 +77,19 @@ if(NINFER_WITH_LLAMA_ADAPTER AND NINFER_HAVE_CUDA)
     target_link_libraries(ninfer_llama_adapter PRIVATE
       ninfer_cpu
       ggml ggml-base ggml-cpu ggml-cuda
-      CUDA::cudart
+      CUDA::cudart CUDA::cublas
     )
+    # ggml-cuda needs libcublas from the toolkit; keep both RPATHs for uninstalled runs.
+    set(_cuda_lib64 "")
+    if(CUDAToolkit_ROOT AND EXISTS "${CUDAToolkit_ROOT}/lib64")
+      set(_cuda_lib64 "${CUDAToolkit_ROOT}/lib64")
+    elseif(DEFINED ENV{CUDA_HOME} AND EXISTS "$ENV{CUDA_HOME}/lib64")
+      set(_cuda_lib64 "$ENV{CUDA_HOME}/lib64")
+    endif()
     set_target_properties(ninfer_llama_adapter PROPERTIES
-      BUILD_RPATH "${_llama_bin}"
-      INSTALL_RPATH "${_llama_bin}"
+      BUILD_RPATH "${_llama_bin};${_cuda_lib64}"
+      INSTALL_RPATH "${_llama_bin};${_cuda_lib64}"
+      BUILD_RPATH_USE_ORIGIN TRUE
     )
     message(STATUS "NInfer llama adapter: ON (${NINFER_LLAMA_ROOT})")
   else()
@@ -98,6 +106,10 @@ if(NINFER_HAVE_CUDA)
 endif()
 if(TARGET ninfer_llama_adapter)
   add_test(NAME llama_adapter_quick COMMAND ninfer_llama_adapter --quick)
+  if(CUDAToolkit_ROOT AND EXISTS "${CUDAToolkit_ROOT}/lib64")
+    set_tests_properties(llama_adapter_quick PROPERTIES
+      ENVIRONMENT "LD_LIBRARY_PATH=${CUDAToolkit_ROOT}/lib64:$ENV{LD_LIBRARY_PATH}")
+  endif()
 endif()
 
 message(STATUS "NInfer CUDA enabled: ${NINFER_HAVE_CUDA}")

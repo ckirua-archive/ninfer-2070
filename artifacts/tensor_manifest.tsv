@@ -1,6 +1,6 @@
 # NInfer GGUF tensor manifest
 version=3 alignment=32 data_offset=5954336 n_tensors=339
-arch: layer=-1 embd=-1 ff=-1 head=-1 kv=-1 vocab=152064 ctx=-1
+arch: layer=28 embd=3584 ff=18944 head=28 kv=4 vocab=152064 ctx=32768
 counts: Q5_K=169 Q6_K=29 F32=141
 name	type	ne	strides	offset	nbytes
 token_embd.weight	Q5_K	3584x152064	1,3584	0	374685696

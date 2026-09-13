@@ -16,11 +16,12 @@ See [`docs/target-contract.md`](docs/target-contract.md).
 ```bash
 export PATH=/home/kirua/app/deps/usr/local/cuda-13.1/bin:$PATH
 export CUDA_HOME=/home/kirua/app/deps/usr/local/cuda-13.1
+export LD_LIBRARY_PATH=/home/kirua/app/deps/usr/local/cuda-13.1/lib64:${LD_LIBRARY_PATH:-}
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j$(nproc)
 ```
 
-Toolchain preflight lives in `cmake/CheckToolchain.cmake`. If `nvcc` is missing, configure fails closed unless you only need CPU tools.
+Toolchain preflight lives in `cmake/CheckToolchain.cmake`. If `nvcc` is missing, configure fails closed unless you only need CPU tools. See [`docs/bench-runbook.md`](docs/bench-runbook.md) for GPU free/restore and gate commands.
 
 ## Targets
 
@@ -29,6 +30,7 @@ Toolchain preflight lives in `cmake/CheckToolchain.cmake`. If `nvcc` is missing,
 | `ninfer_gguf_inspect` | Metadata-only GGUF v3 reader + contract check |
 | `ninfer_quant_oracle_test` | Q5_K / Q6_K CPU dequant fixtures |
 | `ninfer_bench` | Correctness + perf harness (DP4A decode, MMA prompt, baselines) |
+| `ninfer_llama_adapter` | Test-only ggml CUDA MMVQ/MMQ timings (llama.cpp `3057bb66`) |
 
 ## Provenance
 

@@ -1,14 +1,15 @@
 #include "ninfer/contract.h"
+#include "ninfer/fixture_io.h"
 #include "ninfer/gguf_reader.h"
 #include "ninfer/reference_quants.h"
 
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <sys/stat.h>
 #include <vector>
 
 static int g_fails = 0;
@@ -76,27 +77,38 @@ int main(int argc, char** argv) {
   const auto fix = fixture_dir();
   {
     const auto p5 = fix / "q5k_blocks.bin";
-    FILE* f = std::fopen(p5.c_str(), "wb");
-    CHECK(f != nullptr, "open q5k fixture for write");
-    if (f) {
-      std::fwrite(q5.data(), sizeof(block_q5_K), nblocks, f);
-      std::fclose(f);
-      std::cout << "Wrote " << p5 << "\n";
-    }
     const auto p6 = fix / "q6k_blocks.bin";
-    f = std::fopen(p6.c_str(), "wb");
-    CHECK(f != nullptr, "open q6k fixture for write");
-    if (f) {
-      std::fwrite(q6.data(), sizeof(block_q6_K), nblocks, f);
-      std::fclose(f);
-      std::cout << "Wrote " << p6 << "\n";
-    }
+    CHECK(save_binary(p5.string(), q5.data(), q5.size() * sizeof(block_q5_K)),
+          "save q5k synthetic fixture");
+    CHECK(save_binary(p6.string(), q6.data(), q6.size() * sizeof(block_q6_K)),
+          "save q6k synthetic fixture");
+    std::vector<block_q5_K> q5b(nblocks);
+    std::vector<block_q6_K> q6b(nblocks);
+    CHECK(load_binary(p5.string(), q5b.data(), q5b.size() * sizeof(block_q5_K)),
+          "reload q5k synthetic fixture");
+    CHECK(load_binary(p6.string(), q6b.data(), q6b.size() * sizeof(block_q6_K)),
+          "reload q6k synthetic fixture");
+    CHECK(std::memcmp(q5.data(), q5b.data(), q5.size() * sizeof(block_q5_K)) == 0,
+          "q5k fixture roundtrip identical");
+    CHECK(std::memcmp(q6.data(), q6b.data(), q6.size() * sizeof(block_q6_K)) == 0,
+          "q6k fixture roundtrip identical");
+    std::cout << "Wrote " << p5 << "\nWrote " << p6 << "\n";
   }
 
   // Captured-real blocks from the pinned Q5_K_M artifact.
   if (!skip_artifact) {
     try {
       auto meta = read_gguf_metadata(artifact);
+      struct stat st {};
+      CHECK(stat(artifact, &st) == 0, "stat artifact for layout check");
+      if (stat(artifact, &st) == 0) {
+        validate_tensor_layout(meta, static_cast<std::uint64_t>(st.st_size));
+        std::cout << "PASS: artifact tensor layout bounds\n";
+      }
+      CHECK(meta.count_type(QuantType::Q5_K) == kExpectedQ5K, "artifact Q5_K count");
+      CHECK(meta.count_type(QuantType::Q6_K) == kExpectedQ6K, "artifact Q6_K count");
+      CHECK(meta.count_type(QuantType::F32) == kExpectedF32, "artifact F32 count");
+
       const TensorInfo* t5 = find_tensor(meta, "blk.0.attn_q.weight");
       const TensorInfo* t6 = find_tensor(meta, "blk.0.attn_v.weight");
       CHECK(t5 != nullptr && t5->type == QuantType::Q5_K, "artifact Q5_K tensor present");
@@ -132,22 +144,13 @@ int main(int argc, char** argv) {
         CHECK(e > 0.0, "Q6_K real dequant non-zero energy");
 
         // Persist captured-real fixtures for CUDA/kernel work.
-        {
-          const auto p5 = fix / "q5k_real_blk0_attn_q.bin";
-          FILE* f = std::fopen(p5.c_str(), "wb");
-          if (f) {
-            std::fwrite(rq5.data(), sizeof(block_q5_K), real_blocks, f);
-            std::fclose(f);
-            std::cout << "Wrote " << p5 << "\n";
-          }
-          const auto p6 = fix / "q6k_real_blk0_attn_v.bin";
-          f = std::fopen(p6.c_str(), "wb");
-          if (f) {
-            std::fwrite(rq6.data(), sizeof(block_q6_K), real_blocks, f);
-            std::fclose(f);
-            std::cout << "Wrote " << p6 << "\n";
-          }
-        }
+        const auto p5 = fix / "q5k_real_blk0_attn_q.bin";
+        const auto p6 = fix / "q6k_real_blk0_attn_v.bin";
+        CHECK(save_binary(p5.string(), rq5.data(), rq5.size() * sizeof(block_q5_K)),
+              "save q5k real fixture");
+        CHECK(save_binary(p6.string(), rq6.data(), rq6.size() * sizeof(block_q6_K)),
+              "save q6k real fixture");
+        std::cout << "Wrote " << p5 << "\nWrote " << p6 << "\n";
       }
     } catch (const std::exception& ex) {
       std::cerr << "FAIL: artifact oracle path: " << ex.what() << "\n";

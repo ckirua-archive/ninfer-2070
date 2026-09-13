@@ -21,18 +21,24 @@ Restore afterwards:
 ```bash
 export PATH=/home/kirua/app/deps/usr/local/cuda-13.1/bin:$PATH
 export CUDA_HOME=/home/kirua/app/deps/usr/local/cuda-13.1
+export LD_LIBRARY_PATH=/home/kirua/app/deps/usr/local/cuda-13.1/lib64:${LD_LIBRARY_PATH:-}
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j"$(nproc)"
 ```
+
+`ninfer_llama_adapter` links ggml-cuda and needs `libcublas.so.13` from the toolkit
+(`BUILD_RPATH` includes `${CUDA_HOME}/lib64`; export `LD_LIBRARY_PATH` if running an older build).
 
 ## Run gates
 
 ```bash
 ./build/ninfer_quant_oracle_test
-./build/ninfer_gguf_inspect --manifest build/tensor_manifest.txt
+./scripts/gen_manifest.sh --path /home/kirua/app/models/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf
 ./build/ninfer_bench --quick          # or omit --quick for full shapes
-./build/ninfer_llama_adapter --quick  # real ggml CUDA MMVQ/MMQ timings
+./build/ninfer_llama_adapter --quick  # real ggml CUDA MMVQ/MMQ timings (authoritative)
 ```
+
+Plan GO requires beating **llama.cpp** MMVQ/MMQ, not the in-tree surrogate baselines in `ninfer_bench`.
 
 ## Labeling
 
