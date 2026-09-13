@@ -46,6 +46,12 @@ target_link_libraries(ninfer_gguf_inspect PRIVATE ninfer_cpu)
 add_executable(ninfer_quant_oracle_test tests/quant_oracle_test.cpp)
 target_link_libraries(ninfer_quant_oracle_test PRIVATE ninfer_cpu)
 
+add_executable(ninfer_metrics_gate_test tests/metrics_gate_test.cpp)
+target_link_libraries(ninfer_metrics_gate_test PRIVATE ninfer_cpu)
+
+add_executable(ninfer_timing_stats_test tests/timing_stats_test.cpp)
+target_include_directories(ninfer_timing_stats_test PRIVATE include)
+
 if(NINFER_HAVE_CUDA)
   add_library(ninfer_cuda cuda/kernels.cu)
   target_include_directories(ninfer_cuda PUBLIC include)
@@ -99,6 +105,8 @@ endif()
 
 enable_testing()
 add_test(NAME quant_oracle COMMAND ninfer_quant_oracle_test WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME metrics_gate COMMAND ninfer_metrics_gate_test)
+add_test(NAME timing_stats COMMAND ninfer_timing_stats_test)
 add_test(NAME gguf_contract COMMAND ninfer_gguf_inspect
   --path /home/kirua/app/models/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf)
 if(NINFER_HAVE_CUDA)

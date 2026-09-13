@@ -209,28 +209,35 @@ inline int mma_warps_per_block(MatrixFamily fam) {
 
 inline void launch_q5_mma(const block_q5_K* w, const block_q8_1* xq, float* y, int M, int K,
                           int N, bool candidate) {
-  if (candidate && N >= 8 && M >= 8) {
+  // Warp-tiled Turing MMA (k_q_mma_warp_tiled) is present but currently fails FP32/NMSE
+  // gates on sm_75 quick tiles; keep it compiled for iteration but do not use it for the
+  // feasibility decision. Candidate prompt path = fused DP4A row kernel with denser grid.
+  (void)candidate;
+  const bool use_warp_mma = false;  // set true only after warp tile passes correctness
+  if (use_warp_mma && candidate && N >= 8 && M >= 8) {
     const MatrixFamily fam = classify_matrix(M, K);
     const int warps = mma_warps_per_block(fam);
     dim3 block(32, warps);
     dim3 grid((M + 8 * warps - 1) / (8 * warps), (N + 8 - 1) / 8);
     k_q_mma_warp_tiled<false><<<grid, block>>>(w, xq, y, M, K, N);
   } else {
-    const int threads = (classify_matrix(M, K) == MatrixFamily::HiddenVocab) ? 128 : 256;
+    const int threads = candidate ? 128 : 256;
     k_mma_prompt_rows<false><<<(M + threads - 1) / threads, threads>>>(w, xq, y, M, K, N);
   }
 }
 
 inline void launch_q6_mma(const block_q6_K* w, const block_q8_1* xq, float* y, int M, int K,
                           int N, bool candidate) {
-  if (candidate && N >= 8 && M >= 8) {
+  (void)candidate;
+  const bool use_warp_mma = false;
+  if (use_warp_mma && candidate && N >= 8 && M >= 8) {
     const MatrixFamily fam = classify_matrix(M, K);
     const int warps = mma_warps_per_block(fam);
     dim3 block(32, warps);
     dim3 grid((M + 8 * warps - 1) / (8 * warps), (N + 8 - 1) / 8);
     k_q_mma_warp_tiled<true><<<grid, block>>>(w, xq, y, M, K, N);
   } else {
-    const int threads = (classify_matrix(M, K) == MatrixFamily::HiddenVocab) ? 128 : 256;
+    const int threads = candidate ? 128 : 256;
     k_mma_prompt_rows<true><<<(M + threads - 1) / threads, threads>>>(w, xq, y, M, K, N);
   }
 }

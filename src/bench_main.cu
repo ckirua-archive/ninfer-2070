@@ -1,7 +1,10 @@
+#include "ninfer/cli_flags.h"
 #include "ninfer/contract.h"
+#include "ninfer/effective_bandwidth.h"
+#include "ninfer/gate_eval.h"
 #include "ninfer/kernels.h"
-#include "ninfer/reference_quants.h"
 #include "ninfer/quant_blocks.h"
+#include "ninfer/reference_quants.h"
 
 #include <algorithm>
 #include <chrono>
@@ -290,10 +293,7 @@ CaseResult run_case_q6(const char* name, int M, int K, int N, bool decode_path) 
 }  // namespace
 
 int main(int argc, char** argv) {
-  bool quick = false;
-  for (int i = 1; i < argc; ++i) {
-    if (std::string(argv[i]) == "--quick") quick = true;
-  }
+  const bool quick = ninfer::has_flag(argc, argv, "--quick");
 
   int maj = 0, min = 0;
   if (!ninfer::cuda_available(&maj, &min)) {
@@ -343,12 +343,15 @@ int main(int argc, char** argv) {
   for (size_t i = 0; i < results.size(); ++i) {
     const auto& c = results[i];
     const double w = (c.quant == "Q6_K") ? 0.15 : 1.0;
+    const std::size_t wbytes =
+        (c.quant == "Q6_K") ? ninfer::q6k_weight_bytes(c.M, c.K) : ninfer::q5k_weight_bytes(c.M, c.K);
+    const double gib_s = ninfer::effective_gib_s(wbytes, c.cand_ms);
     std::printf(
         "%-18s %s M=%d K=%d N=%d %s correct=%d nmse_fp32=%.3e nmse_llama=%.3e cos=%.6f "
-        "base=%.3fms cand=%.3fms improve=%+.1f%% ci_low=%+.1f%% ws=%zu\n",
+        "base=%.3fms cand=%.3fms improve=%+.1f%% ci_low=%+.1f%% ws=%zu bw=%.1fGiB/s\n",
         c.name.c_str(), c.quant.c_str(), c.M, c.K, c.N, c.decode ? "MMVQ" : "MMQ",
         (int)c.correct, c.nmse_fp32, c.nmse_llama, c.cosine, c.base_ms, c.cand_ms,
-        100.0 * c.improve, 100.0 * c.ci_improve_low, c.workspace);
+        100.0 * c.improve, 100.0 * c.ci_improve_low, c.workspace, gib_s);
     all_correct = all_correct && c.correct;
     max_ws = std::max(max_ws, c.workspace);
     if (c.improve < -ninfer::kClassRegressMax) class_ok = false;
@@ -375,12 +378,10 @@ int main(int argc, char** argv) {
   const double pr_imp = prompt_wsum ? prompt_imp / prompt_wsum : 0;
   const double pr_ci = prompt_wsum ? prompt_ci / prompt_wsum : 0;
 
-  const bool perf_go =
-      dec_imp >= ninfer::kPerfImproveMin && dec_ci >= ninfer::kPerfCiLowerMin &&
-      pr_imp >= ninfer::kPerfImproveMin && pr_ci >= ninfer::kPerfCiLowerMin &&
-      class_ok && max_ws <= ninfer::kExtraWorkspaceMaxBytes;
-
-  const bool go = all_correct && perf_go;
+  const ninfer::GateInputs gate{
+      all_correct, dec_imp, dec_ci, pr_imp, pr_ci, class_ok, max_ws,
+  };
+  const bool go = ninfer::decision_go(gate);
 
   std::printf("\nWeighted decode improve=%.1f%% (ci_low=%.1f%%)\n", 100 * dec_imp, 100 * dec_ci);
   std::printf("Weighted prompt improve=%.1f%% (ci_low=%.1f%%)\n", 100 * pr_imp, 100 * pr_ci);

@@ -48,4 +48,4 @@ Plan GO requires beating **llama.cpp** MMVQ/MMQ, not the in-tree surrogate basel
 
 ## GO criteria
 
-See `docs/target-contract.md`.
+See `docs/target-contract.md`. Sanitizer notes: `docs/compute-sanitizer.md`.

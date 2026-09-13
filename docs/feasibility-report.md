@@ -11,7 +11,7 @@ CUDA toolkit: `/home/kirua/app/deps/usr/local/cuda-13.1` (`nvcc` 13.1.115)
 
 ## Executive verdict
 
-Correctness gates pass for **both Q5_K and Q6_K**. The in-tree harness can show large gains vs *self* MMVQ/MMQ-style stand-ins after absorbing sibling MMA tiles — but the plan requires beating the **exact local llama.cpp Turing paths**. `ninfer_llama_adapter` (real ggml CUDA `ggml_mul_mat`) remains ~**3–4×** faster on the same quick tiles. **Do not authorize a full inference runtime.**
+Correctness gates pass for **both Q5_K and Q6_K** (prompt path uses fused DP4A-row; warp MMA disabled). The in-tree harness can show gains vs *self* MMVQ/MMQ-style stand-ins — but the plan requires beating the **exact local llama.cpp Turing paths**. `ninfer_llama_adapter` (real ggml CUDA `ggml_mul_mat`) remains ~**2–30×** faster on the same quick tiles. **Do not authorize a full inference runtime.**
 
 ## Contract / toolchain
 
@@ -38,29 +38,29 @@ Correctness gates pass for **both Q5_K and Q6_K**. The in-tree harness can show 
 
 Labeling honored: decode = **MMVQ**, prompt = **MMQ** (never mislabeled).
 
-### A) In-tree harness after sibling `mma_gemm.cuh` integration
+### A) In-tree harness (warp MMA disabled; fused DP4A prompt candidate)
 
 Quick tiles (K=M≈512; decode N=1; prompt N=16):
 
 | Path | Weighted improve | CI-low proxy | Workspace |
 | --- | --- | --- | --- |
-| Decode CandidateDp4a vs in-tree MMVQ-style | +81.9% | +103% | ≪ 64 MiB |
-| Prompt CandidateMma vs in-tree MMQ-style | +473.7% | +495% | ≪ 64 MiB |
+| Decode CandidateDp4a vs in-tree MMVQ-style | +268.6% | +315% | ≪ 64 MiB |
+| Prompt fused-DP4A-row vs in-tree MMQ-style | +99.4% | +130% | ≪ 64 MiB |
 
 `build/decision.txt` from this harness: `GO` (**self-baselines only** — not plan-authoritative).
 
 ### B) Real llama.cpp adapter (authoritative for plan GO)
 
-`ninfer_llama_adapter --quick` → ggml CUDA backend at rev `3057bb66` (re-run after cublas RPATH fix):
+`ninfer_llama_adapter --quick` → ggml CUDA backend at rev `3057bb66`:
 
 | Case | Path | Median ms (llama) | Same-shape candidate (`ninfer_bench`) |
 | --- | --- | --- | --- |
-| Q5_K 512×512 N=1 | MMVQ | **0.0118** | ~0.046 |
-| Q6_K 512×512 N=1 | MMVQ | **0.0120** | ~0.037 |
-| Q5_K 512×512 N=16 | MMQ | **0.0183** | ~0.076 |
-| Q6_K 512×512 N=16 | MMQ | **0.0188** | ~0.106 |
+| Q5_K 512×512 N=1 | MMVQ | **0.0101** | ~0.025 |
+| Q6_K 512×512 N=1 | MMVQ | **0.0102** | ~0.023 |
+| Q5_K 512×512 N=16 | MMQ | **0.0148** | ~0.451 |
+| Q6_K 512×512 N=16 | MMQ | **0.0163** | ~0.302 |
 
-Candidates remain substantially slower than llama.cpp MMVQ/MMQ. Plan GO (“≥10% over exact local llama.cpp Turing paths”) is **not** met.
+Candidates remain substantially slower than llama.cpp MMVQ/MMQ (especially prompt). Plan GO (“≥10% over exact local llama.cpp Turing paths”) is **not** met.
 
 ## Why NO-GO
 
@@ -68,12 +68,13 @@ Candidates remain substantially slower than llama.cpp MMVQ/MMQ. Plan GO (“≥1
 2. Adapter wall-clock shows large gaps (~3–4×) on representative quick shapes.
 3. Full matrix families (3584↔18944 / 152064) were not shown to beat llama.cpp either.
 4. Compute Sanitizer was unavailable; even if it passed, the performance gate already fails.
+5. Sibling warp-tiled Turing MMA (`k_q_mma_warp_tiled`) fails FP32/NMSE on quick prompt tiles; feasibility runs use the fused DP4A row prompt path instead (warp tile kept in-tree, disabled).
 
 ## Absorbed sibling outputs (no clobber)
 
 - **CUDA specialist:** `cuda/common.cuh`, `dequant.cuh`, `dp4a_gemv.cuh`, `quantize_q8_1.cuh`, `mma_gemm.cuh` — host `kernels.cu` launches these.
 - **GGUF/oracle specialist:** real-artifact oracle fixtures + contract validation (PASS); manifest arch dims filled.
-- **LLM drafts:** timing stats, fixture I/O, shape catalog, timing_go, weighted_speedup, runbook, report skeleton under `.llm-drafts/` → promoted selectively into `include/` + `docs/`.
+- **LLM drafts:** timing stats, fixture I/O, shape catalog, timing_go, weighted_speedup, gate_eval, effective_bandwidth, cli_flags, metrics/timing tests, sanitizer runbook under `.llm-drafts/` → promoted selectively into `include/` + `docs/` + `tests/`.
 
 ## Open follow-ups
 
