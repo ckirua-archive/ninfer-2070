@@ -1,7 +1,7 @@
 # Provenance
 
 This repository contains code derived from [llama.cpp / ggml](https://github.com/ggml-org/llama.cpp)
-at revision `3057bb66` (local tree: `/home/kirua/app/llama.cpp`).
+at revision `3057bb66`.
 
 Derived material includes:
 - GGUF v3 metadata layout (see `src/gguf_reader.cpp`)

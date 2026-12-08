@@ -6,7 +6,7 @@ Frozen artifact and model contract for the kernel feasibility spike.
 
 | Field | Value |
 | --- | --- |
-| Path | `/home/kirua/app/models/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf` |
+| Filename | `Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf` (set path via `NINFER_GGUF` / `--path`) |
 | SHA-256 | `98266f7c5ada4873f0a4d117e9fd61f374d1b136542a0f613cb63e4535607a89` |
 | Size (bytes) | `5444832032` |
 | Format | GGUF v3 |
@@ -50,7 +50,7 @@ Both **Q5_K** and **Q6_K** matrix multiply paths are required. A Q5-only result 
 | Item | Value |
 | --- | --- |
 | llama.cpp revision | `3057bb66` |
-| Local tree | `/home/kirua/app/llama.cpp` |
+| Local tree | configure `-DNINFER_LLAMA_ROOT=` (optional adapter) |
 | Decode baseline | **MMVQ** (not MMQ) |
 | Prompt / verification baseline | **MMQ** |
 | Hardware | NVIDIA GeForce RTX 2070, `sm_75` only |

@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-MARKER=/tmp/ninfer-2070-infer-server-was-running
+MARKER=/tmp/ninfer-2070-gpu-unit-was-running
 if [[ -f "$MARKER" ]]; then
-  echo "Restarting infer-qwen.service..."
-  systemctl --user start infer-qwen.service
+  UNIT=$(head -n1 "$MARKER")
+  if [[ -n "$UNIT" ]]; then
+    echo "Restarting $UNIT..."
+    systemctl --user start "$UNIT"
+  fi
   rm -f "$MARKER"
 fi

@@ -6,7 +6,9 @@
 #include <iostream>
 
 int main(int argc, char** argv) {
-  const char* path = ninfer::kArtifactPath.data();
+  const char* path = nullptr;
+  if (const char* env = std::getenv("NINFER_GGUF"); env && *env) path = env;
+  if (!path || !*path) path = ninfer::kArtifactPath.data();
   const char* out_manifest = nullptr;
   bool check = true;
   for (int i = 1; i < argc; ++i) {
@@ -15,9 +17,14 @@ int main(int argc, char** argv) {
     else if (a == "--manifest" && i + 1 < argc) out_manifest = argv[++i];
     else if (a == "--no-check") check = false;
     else if (a == "-h" || a == "--help") {
-      std::cout << "Usage: ninfer_gguf_inspect [--path FILE] [--manifest OUT] [--no-check]\n";
+      std::cout << "Usage: ninfer_gguf_inspect [--path FILE] [--manifest OUT] [--no-check]\n"
+                << "  Or set NINFER_GGUF to the Q5_K_M GGUF path.\n";
       return 0;
     }
+  }
+  if (!path || !*path) {
+    std::cerr << "ERROR: pass --path FILE or set NINFER_GGUF\n";
+    return 2;
   }
 
   try {

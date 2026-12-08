@@ -2,14 +2,14 @@
 
 **Decision: NO-GO**
 
-> **Archive status:** tree is **PARKED** — see [`PARKED.md`](./PARKED.md). No new GEMM work; active path is llama.cpp speculative decode inside `infer-server`.
+> **Archive status:** tree is **PARKED** — see [`PARKED.md`](./PARKED.md). No new GEMM work; prefer specializing around llama.cpp elsewhere.
 
 Date: 2026-09-13 (post–power-outage re-verification)  
 Hardware: NVIDIA GeForce RTX 2070 (`sm_75`)  
-Artifact: `/home/kirua/app/models/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf`  
+Artifact: `Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf` (local path via `NINFER_GGUF` / `--path`)  
 SHA-256: `98266f7c5ada4873f0a4d117e9fd61f374d1b136542a0f613cb63e4535607a89`  
-llama.cpp pin: `3057bb66` at `/home/kirua/app/llama.cpp`  
-CUDA toolkit: `/home/kirua/app/deps/usr/local/cuda-13.1` (`nvcc` 13.1.115)
+llama.cpp pin: `3057bb66` (configure with `-DNINFER_LLAMA_ROOT=...`)  
+CUDA toolkit: host `nvcc` 13.1.x class (set `CUDA_HOME`)
 
 ## Executive verdict
 
@@ -82,13 +82,11 @@ Candidates remain substantially slower than llama.cpp MMVQ/MMQ (especially promp
 
 **Closed for this tree.** Do not reopen MMVQ/MMQ races, warp MMA, or a greenfield runtime without a new algorithm or ISA.
 
-Follow-ups that still pay rent live in **`infer-server`** (specialize around llama.cpp):
+Follow-ups that still pay rent live **outside this tree** (specialize around llama.cpp):
 
-- P0 `ngram-simple` speculative decode on `daily`
-- P1 Qwen2.5-Coder-0.5B draft beside live Q5 (VRAM fit gate)
-- Optional CUDA graphs only if speculation underdelivers
-- Context ladder ops (`daily` / `long-gpu` / `long-ram`) — no PCIe KV-pager revival
+- Speculative decode / small draft models beside the live Q5
+- Measured context profiles — no PCIe KV-pager revival without new evidence
 
 ## Services
 
-Stopped `infer-qwen.service` for VRAM during benches; restored afterward.
+Benches briefly stopped a local user systemd LLM unit for VRAM; restored afterward (`scripts/free_gpu.sh` / `restore_gpu.sh`).

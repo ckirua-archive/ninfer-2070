@@ -8,8 +8,10 @@
 namespace ninfer {
 
 // Frozen artifact contract (weights stay outside git).
-inline constexpr std::string_view kArtifactPath =
-    "/home/kirua/app/models/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf";
+// Pass the GGUF via CLI `--path` or environment `NINFER_GGUF`.
+inline constexpr std::string_view kArtifactFilename =
+    "Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf";
+inline constexpr std::string_view kArtifactPath = "";  // no host-local default
 inline constexpr std::string_view kArtifactSha256 =
     "98266f7c5ada4873f0a4d117e9fd61f374d1b136542a0f613cb63e4535607a89";
 inline constexpr std::uint64_t kArtifactSizeBytes = 5444832032ULL;
@@ -30,7 +32,8 @@ inline constexpr int kExpectedQ6K = 29;
 inline constexpr int kExpectedF32 = 141;
 
 inline constexpr std::string_view kLlamaCppRev = "3057bb66";
-inline constexpr std::string_view kLlamaCppPath = "/home/kirua/app/llama.cpp";
+// Informational only — set -DNINFER_LLAMA_ROOT at configure time for the adapter.
+inline constexpr std::string_view kLlamaCppPath = "";
 
 // Correctness / perf gates from the accepted plan.
 inline constexpr double kNmseFp32Max = 5e-4;

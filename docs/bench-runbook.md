@@ -1,12 +1,11 @@
 # NInfer-2070 Bench Runbook
 
-Absorbed from `.llm-drafts/07_bench-runbook.md` and expanded.
+## Free GPU (optional)
 
-## Free GPU
-
-`infer-qwen.service` / `llama-server` may hold ~6 GiB. For kernel benches:
+If another user systemd unit holds VRAM:
 
 ```bash
+export NINFER_GPU_UNIT=your-llm.service   # optional
 ./scripts/free_gpu.sh
 ```
 
@@ -19,21 +18,24 @@ Restore afterwards:
 ## Build (Release)
 
 ```bash
-export PATH=/home/kirua/app/deps/usr/local/cuda-13.1/bin:$PATH
-export CUDA_HOME=/home/kirua/app/deps/usr/local/cuda-13.1
-export LD_LIBRARY_PATH=/home/kirua/app/deps/usr/local/cuda-13.1/lib64:${LD_LIBRARY_PATH:-}
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+export CUDA_HOME="${CUDA_HOME:-/usr/local/cuda}"
+export PATH="$CUDA_HOME/bin:$PATH"
+export LD_LIBRARY_PATH="$CUDA_HOME/lib64:${LD_LIBRARY_PATH:-}"
+
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+  -DNINFER_LLAMA_ROOT=/path/to/llama.cpp   # optional
 cmake --build build -j"$(nproc)"
 ```
 
-`ninfer_llama_adapter` links ggml-cuda and needs `libcublas.so.13` from the toolkit
-(`BUILD_RPATH` includes `${CUDA_HOME}/lib64`; export `LD_LIBRARY_PATH` if running an older build).
+`ninfer_llama_adapter` links ggml-cuda and needs toolkit libs on `LD_LIBRARY_PATH` / RPATH.
 
 ## Run gates
 
 ```bash
-./build/ninfer_quant_oracle_test
-./scripts/gen_manifest.sh --path /home/kirua/app/models/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf
+export NINFER_GGUF=/path/to/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf
+
+./build/ninfer_quant_oracle_test --skip-artifact   # CPU oracles only
+./scripts/gen_manifest.sh --path "$NINFER_GGUF"
 ./build/ninfer_bench --quick          # or omit --quick for full shapes
 ./build/ninfer_llama_adapter --quick  # real ggml CUDA MMVQ/MMQ timings (authoritative)
 ```
@@ -48,4 +50,4 @@ Plan GO requires beating **llama.cpp** MMVQ/MMQ, not the in-tree surrogate basel
 
 ## GO criteria
 
-See `docs/target-contract.md`. Sanitizer notes: `docs/compute-sanitizer.md`.
+See [`feasibility-report.md`](./feasibility-report.md) — this spike did **not** clear GO.

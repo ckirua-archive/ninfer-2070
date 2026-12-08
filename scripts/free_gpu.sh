@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Stop infer-server GPU holder if present; leave a restore marker.
+# Optionally stop a user systemd unit that holds the GPU; leave a restore marker.
 set -euo pipefail
-MARKER=/tmp/ninfer-2070-infer-server-was-running
+MARKER=/tmp/ninfer-2070-gpu-unit-was-running
+UNIT="${NINFER_GPU_UNIT:-}"
 rm -f "$MARKER"
-if systemctl --user is-active --quiet infer-qwen.service 2>/dev/null; then
-  echo "Stopping infer-qwen.service for VRAM..."
-  systemctl --user stop infer-qwen.service
-  touch "$MARKER"
+if [[ -n "$UNIT" ]] && systemctl --user is-active --quiet "$UNIT" 2>/dev/null; then
+  echo "Stopping $UNIT for VRAM..."
+  systemctl --user stop "$UNIT"
+  printf '%s\n' "$UNIT" >"$MARKER"
   sleep 2
 fi
 nvidia-smi --query-gpu=memory.used,memory.free --format=csv,noheader || true

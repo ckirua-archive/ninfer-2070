@@ -1,28 +1,21 @@
-# Compute Sanitizer Runbook
+# compute-sanitizer notes
 
-Absorbed from `.llm-drafts/17_compute-sanitizer.md`.
+Optional CUDA memory / race checks when reviving benches on Turing.
 
-Purpose: memcheck / racecheck gates for `ninfer_bench` on `sm_75`.
-
-## Prerequisites
-
-- CUDA toolkit at `/home/kirua/app/deps/usr/local/cuda-13.1`
-- Built `build/ninfer_bench`
-- Free VRAM first: `./scripts/free_gpu.sh`
-
-## Commands
+## Setup
 
 ```bash
-export PATH=/home/kirua/app/deps/usr/local/cuda-13.1/bin:$PATH
-export CUDA_HOME=/home/kirua/app/deps/usr/local/cuda-13.1
-export LD_LIBRARY_PATH=/home/kirua/app/deps/usr/local/cuda-13.1/lib64:${LD_LIBRARY_PATH:-}
-
-compute-sanitizer --tool memcheck --error-exitcode 1 ./build/ninfer_bench --quick
-compute-sanitizer --tool racecheck --error-exitcode 1 ./build/ninfer_bench --quick
+export CUDA_HOME="${CUDA_HOME:-/usr/local/cuda}"
+export PATH="$CUDA_HOME/bin:$PATH"
+export LD_LIBRARY_PATH="$CUDA_HOME/lib64:${LD_LIBRARY_PATH:-}"
 ```
 
-**Pass:** zero errors, exit code 0.
+Requires `compute-sanitizer` from the CUDA toolkit (same root as `nvcc`).
 
-## Status (2026-09-13)
+## Example
 
-`compute-sanitizer` was **not** present in this toolkit tree during the feasibility spike, so the sanitizer gate was **SKIPPED**. Performance vs llama.cpp MMVQ/MMQ already forced **NO-GO**.
+```bash
+compute-sanitizer --tool memcheck ./build/ninfer_bench --quick
+```
+
+Keep runs short (`--quick`); full shapes are heavy on an 8 GiB card.

@@ -1,34 +1,71 @@
-# NInfer-2070 — PARKED knowledge archive
+# NInfer-2070 — CUDA feasibility spike (PARKED)
 
-> **PARKED.** No full runtime, no further GEMM races, no KV-pager revival.
-> See [`docs/PARKED.md`](docs/PARKED.md).
+Standalone **C++20 / CUDA `sm_75`** spike on an **RTX 2070 (8 GiB)**: can custom fused **Q5_K / Q6_K** kernels beat stock **llama.cpp** Turing paths by ≥10% on Qwen2.5-Coder-7B Instruct **Q5_K_M**?
 
-Standalone **C++20 / CUDA `sm_75`-only** spike that asked whether custom fused Q5_K / Q6_K kernels can beat local llama.cpp Turing paths by ≥10% on the pinned Qwen2.5-Coder-7B Q5_K_M artifact.
+**Answer: NO-GO.** Authoritative ggml CUDA MMVQ/MMQ baselines beat the spike by ~**3–4×**. A follow-on hot/warm **KV-pager** microbench was also **NO-GO** (PCIe Gen3 H2D bound).
 
-**Answer: NO-GO.** Authoritative adapter vs ggml CUDA MMVQ/MMQ lost ~3–4×. A follow-on hot/warm KV-pager microbench was also **NO-GO** (PCIe-bound).
+This repo is a **frozen negative-result archive** — useful as regression oracles and measurement notes, not as a runtime.
 
-Active specialization continues in [`/home/kirua/app/infer-server`](/home/kirua/app/infer-server) (llama.cpp speculative decode + context-ladder ops), not in this tree.
+## Results (summary)
+
+| Track | Verdict | Doc |
+| --- | --- | --- |
+| Custom Q5_K/Q6_K GEMM vs ggml MMVQ/MMQ | **NO-GO** (~3–4× slower) | [`docs/feasibility-report.md`](docs/feasibility-report.md) |
+| Hot/warm host KV pager | **NO-GO** (PCIe-bound) | [`docs/kv-pager-spike.md`](docs/kv-pager-spike.md) |
+| Park / archive policy | Frozen | [`docs/PARKED.md`](docs/PARKED.md) |
 
 ## Contract
 
 See [`docs/target-contract.md`](docs/target-contract.md).
 
-- Artifact: `/home/kirua/app/models/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf`
-- SHA-256: `98266f7c5ada4873f0a4d117e9fd61f374d1b136542a0f613cb63e4535607a89`
-- Baseline llama.cpp: `3057bb66` at `/home/kirua/app/llama.cpp`
-- Decode baseline = **MMVQ**; prompt baseline = **MMQ**
+| Field | Value |
+| --- | --- |
+| Artifact | `Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf` (weights **not** in git) |
+| SHA-256 | `98266f7c5ada4873f0a4d117e9fd61f374d1b136542a0f613cb63e4535607a89` |
+| Size | 5444832032 bytes |
+| llama.cpp pin | `3057bb66` |
+| Decode baseline | **MMVQ** |
+| Prompt baseline | **MMQ** |
+| GPU | RTX 2070 / Turing **`sm_75` only** |
 
-## Build (archive / regression oracles only)
+Provide the GGUF locally via `--path` or `NINFER_GGUF`.
+
+## Build
+
+Requires a real `nvcc` (CUDA toolkit) and `nvidia-smi` reporting compute capability **7.5**.
 
 ```bash
-export PATH=/home/kirua/app/deps/usr/local/cuda-13.1/bin:$PATH
-export CUDA_HOME=/home/kirua/app/deps/usr/local/cuda-13.1
-export LD_LIBRARY_PATH=/home/kirua/app/deps/usr/local/cuda-13.1/lib64:${LD_LIBRARY_PATH:-}
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j$(nproc)
+# optional
+export CUDA_HOME=/usr/local/cuda   # or your toolkit root
+export PATH="$CUDA_HOME/bin:$PATH"
+export LD_LIBRARY_PATH="$CUDA_HOME/lib64:${LD_LIBRARY_PATH:-}"
+
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+  -DNINFER_LLAMA_ROOT=/path/to/llama.cpp   # optional adapter
+cmake --build build -j"$(nproc)"
 ```
 
-Toolchain preflight lives in `cmake/CheckToolchain.cmake`. See [`docs/bench-runbook.md`](docs/bench-runbook.md) for GPU free/restore.
+CPU-only targets still build if CUDA preflight fails (`NINFER_FORCE_CUDA=ON` to override).
+
+### Tests that need the GGUF
+
+```bash
+export NINFER_GGUF=/path/to/Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf
+./build/ninfer_gguf_inspect --path "$NINFER_GGUF"
+ctest --test-dir build --output-on-failure
+```
+
+Or configure with `-DNINFER_GGUF=/path/to/file.gguf` so CTest picks it up.
+
+GPU free/restore helpers (optional; for boxes that run a user systemd LLM unit):
+
+```bash
+NINFER_GPU_UNIT=infer-qwen.service ./scripts/free_gpu.sh
+# … run benches …
+./scripts/restore_gpu.sh
+```
+
+See [`docs/bench-runbook.md`](docs/bench-runbook.md).
 
 ## Targets (frozen)
 
@@ -36,18 +73,12 @@ Toolchain preflight lives in `cmake/CheckToolchain.cmake`. See [`docs/bench-runb
 | --- | --- |
 | `ninfer_gguf_inspect` | Metadata-only GGUF v3 reader + contract check |
 | `ninfer_quant_oracle_test` | Q5_K / Q6_K CPU dequant fixtures |
-| `ninfer_bench` | Correctness + perf harness (DP4A decode, MMA prompt, baselines) |
-| `ninfer_llama_adapter` | Test-only ggml CUDA MMVQ/MMQ timings (llama.cpp `3057bb66`) |
-| `ninfer_kv_pager_bench` | A4 hot/warm KV traffic microbench (**NO-GO**) |
-
-## Decisions
-
-| Doc | Verdict |
-| --- | --- |
-| [`docs/feasibility-report.md`](docs/feasibility-report.md) | GEMM / runtime **NO-GO** |
-| [`docs/kv-pager-spike.md`](docs/kv-pager-spike.md) | KV pager **NO-GO** |
-| [`docs/PARKED.md`](docs/PARKED.md) | Archive policy + handoff to infer-server |
+| `ninfer_bench` | Correctness + perf harness |
+| `ninfer_llama_adapter` | Test-only ggml CUDA MMVQ/MMQ timings (needs `NINFER_LLAMA_ROOT`) |
+| `ninfer_kv_pager_bench` | Hot/warm KV traffic microbench (**NO-GO**) |
 
 ## Provenance
 
-Derived format / quant / kernel ideas from llama.cpp (MIT). See `third_party/PROVENANCE.md`.
+Format / quant / kernel ideas derived from [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) at `3057bb66`. See [`third_party/PROVENANCE.md`](third_party/PROVENANCE.md).
+
+This project is also MIT — see [`LICENSE`](LICENSE).

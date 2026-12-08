@@ -1,10 +1,10 @@
 # A4 KV-pager cheap gate — NO-GO
 
-> **Archive:** project **PARKED** ([`PARKED.md`](./PARKED.md)). Do not revive this pager without new PCIe/algorithm evidence. Capacity path = `long-gpu` / accept `long-ram` cliff in infer-server.
+> **Archive:** project **PARKED** ([`PARKED.md`](./PARKED.md)). Do not revive this pager without new PCIe/algorithm evidence.
 
 Date: 2026-09-13  
 Host: RTX 2070 (sm_75), PCIe Gen3 x16 (~10.5–10.7 GiB/s measured H2D)  
-Trigger: `infer-server` autoresearch `OUTCOME=NO_IMPROVEMENT` (see `../infer-server/docs/autoresearch-result.md`)
+Trigger: long-context autoresearch on the host serving stack returned `NO_IMPROVEMENT`
 
 ## Scope (honored)
 

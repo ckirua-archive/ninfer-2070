@@ -155,7 +155,7 @@ int main(int argc, char** argv) {
   }
 
   std::printf("NInfer llama.cpp MMVQ/MMQ adapter (test-only)\n");
-  std::printf("Pinned tree: %s rev %s\n", ninfer::kLlamaCppPath.data(),
+  std::printf("Pinned llama.cpp rev %s (build with -DNINFER_LLAMA_ROOT=...)\n",
               ninfer::kLlamaCppRev.data());
   std::printf("NOTE: decode baseline label is MMVQ; prompt/verification is MMQ.\n");
 

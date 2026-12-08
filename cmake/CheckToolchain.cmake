@@ -7,20 +7,16 @@ function(ninfer_check_toolchain)
   # Prefer an explicit CUDA toolkit root if provided.
   if(DEFINED ENV{CUDA_HOME} AND EXISTS "$ENV{CUDA_HOME}/bin/nvcc")
     set(CUDAToolkit_ROOT "$ENV{CUDA_HOME}" CACHE PATH "CUDA toolkit root" FORCE)
-  elseif(EXISTS "/home/kirua/app/deps/usr/local/cuda-13.1/bin/nvcc")
-    set(CUDAToolkit_ROOT "/home/kirua/app/deps/usr/local/cuda-13.1" CACHE PATH "CUDA toolkit root" FORCE)
+  elseif(DEFINED ENV{CUDA_PATH} AND EXISTS "$ENV{CUDA_PATH}/bin/nvcc")
+    set(CUDAToolkit_ROOT "$ENV{CUDA_PATH}" CACHE PATH "CUDA toolkit root" FORCE)
   endif()
 
   find_program(NINFER_NVCC nvcc
     HINTS
       "${CUDAToolkit_ROOT}/bin"
-      "/home/kirua/app/deps/usr/local/cuda-13.1/bin"
       "/usr/local/cuda/bin"
-    NO_DEFAULT_PATH
+      "/usr/lib/cuda/bin"
   )
-  if(NOT NINFER_NVCC)
-    find_program(NINFER_NVCC nvcc)
-  endif()
 
   if(NOT NINFER_NVCC)
     set(NINFER_TOOLCHAIN_OK FALSE)
@@ -62,9 +58,7 @@ function(ninfer_check_toolchain)
       string(APPEND NINFER_TOOLCHAIN_ISSUES "nvidia-smi query failed: ${_smi_err}\n")
     else()
       message(STATUS "NInfer GPU: ${_smi_out}")
-      # compute_cap may appear as 7.5
       if(NOT _smi_out MATCHES "7\\.5")
-        # Fall back: accept RTX 2070 by name even if format differs.
         if(NOT _smi_out MATCHES "2070")
           set(NINFER_TOOLCHAIN_OK FALSE)
           string(APPEND NINFER_TOOLCHAIN_ISSUES

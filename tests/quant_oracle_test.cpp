@@ -29,12 +29,18 @@ static std::filesystem::path fixture_dir() {
 
 int main(int argc, char** argv) {
   using namespace ninfer;
-  const char* artifact = kArtifactPath.data();
+  const char* artifact = nullptr;
+  if (const char* env = std::getenv("NINFER_GGUF"); env && *env) artifact = env;
+  if (!artifact || !*artifact) artifact = kArtifactPath.data();
   bool skip_artifact = false;
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
     if (a == "--path" && i + 1 < argc) artifact = argv[++i];
     else if (a == "--skip-artifact") skip_artifact = true;
+  }
+  if (!skip_artifact && (!artifact || !*artifact)) {
+    std::cerr << "SKIP artifact checks: pass --path, set NINFER_GGUF, or --skip-artifact\n";
+    skip_artifact = true;
   }
 
   constexpr int nblocks = 8;
